@@ -29,7 +29,7 @@ E        +  where -1 = add(2, 3)
 target_project\test_calculator.py:5: AssertionError
 =========================== short test summary info ===========================
 FAILED target_project/test_calculator.py::test_add - assert -1 == 5
-============================== 1 failed in 0.26s ==============================
+============================== 1 failed in 0.21s ==============================
 
 
 ```
@@ -59,7 +59,7 @@ collected 1 item
 
 target_project\test_calculator.py .                                      [100%]
 
-============================== 1 passed in 0.03s ==============================
+============================== 1 passed in 0.02s ==============================
 
 
 ```

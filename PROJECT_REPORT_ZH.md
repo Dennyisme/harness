@@ -286,3 +286,147 @@ reports/fix_report.md
 它可以從一個 failing pytest case 開始，自動讀取程式、建立修復 context、套用修正、重新驗證，最後產生 log 和 report。
 
 最終結果是：sample calculator bug 已成功修復，並且測試已通過。
+
+## 十、Version 2 延伸開發：多案例修復與自動化評估
+
+這次延伸後，專案從單一 demo 進化成 AI Coding Agent Harness 2.0：多案例程式修復與自動化評估系統。
+
+新版不只修 `target_project/calculator.py`，而是可以掃描 `bug_cases/` 底下多個 bug case，逐一執行測試、修復、驗證，最後產生總評估報告。
+
+### 新增的 bug cases
+
+目前共有 5 個案例：
+
+| Case ID | 問題 | 正確修法 |
+|---|---|---|
+| `case_001_calculator` | `add` 用減法 | 改成 `a + b` |
+| `case_002_string_utils` | `reverse_string` 回傳原字串 | 改成 `s[::-1]` |
+| `case_003_csv_parser` | `parse_price` 用 `int()` | 改成 `float(value)` |
+| `case_004_password_validator` | 密碼長度規則太短 | 改成 `len(password) >= 8` |
+| `case_005_shopping_cart` | 購物車總價回傳商品數量 | 改成加總 `item["price"]` |
+
+每個 case 都有自己的：
+
+- `src/`
+- `tests/`
+- `metadata.json`
+
+`metadata.json` 會描述 case id、標題、問題描述、可修改的 target files，以及允許執行的 pytest 指令。
+
+### 新增核心模組
+
+這次新增了以下模組：
+
+- `agent/case_runner.py`：負責單一 bug case 的修復流程
+- `agent/evaluator.py`：負責掃描並批次執行所有 bug cases
+- `agent/reporter.py`：負責產生單 case 報告與總評估報告
+- `tools/diff_tools.py`：使用 `difflib` 產生 Git-style code diff
+
+### 新增執行模式
+
+`agent/main.py` 現在支援兩種模式。
+
+單一 demo：
+
+```bash
+python -m agent.main --demo
+```
+
+多案例評估：
+
+```bash
+python -m agent.main --evaluate
+```
+
+如果不加參數，預設仍會執行原本的 demo 模式，避免破壞 Version 1 的使用方式。
+
+### Evaluation 流程
+
+執行 `--evaluate` 時，系統會：
+
+1. 掃描 `bug_cases/`
+2. 讀取每個 case 的 `metadata.json`
+3. 執行該 case 的 pytest
+4. 如果測試失敗，讀取 `src/` 內指定 target file
+5. 建立 LLM context
+6. 使用 mock planner 或 OpenAI API planner 產生修正
+7. 寫入前先產生 code diff
+8. 寫回修正後程式碼
+9. 重新執行 pytest
+10. 記錄單 case 結果
+11. 產生每個 case 的 Markdown report
+12. 產生總評估報告
+
+### 安全限制
+
+新版加入基本安全限制：
+
+- 只允許修改目前 case 的 `src/` 內檔案
+- 不允許修改 `tests/`
+- 不刪除檔案
+- 只接受 `metadata.json` 中指定且通過 allowlist 的 pytest 指令
+- 寫入檔案前先產生 diff
+- 自動清理 LLM 回傳中的 Markdown code fence
+- 評估完成後會還原 canonical bug case，讓 `--evaluate` 可以重複執行並重新展示修復流程
+
+### Version 2 報告輸出
+
+多案例評估會產生：
+
+```text
+reports/fix_reports/{case_id}_report.md
+reports/evaluation_summary.md
+reports/trace_logs/{case_id}.jsonl
+```
+
+每個 case report 會包含：
+
+- Case Description
+- Initial Test Result
+- Modified Files
+- Code Diff
+- Final Test Result
+- Conclusion
+
+總評估報告 `reports/evaluation_summary.md` 會包含：
+
+- Total cases
+- Passed cases
+- Failed cases
+- Pass rate
+- 每個 case 的狀態表格
+
+### Version 2 測試內容
+
+目前 harness tests 會檢查：
+
+- `read_file` 可以讀檔
+- `write_file` 可以寫檔
+- `run_pytest` 回傳 `returncode/stdout/stderr`
+- `is_test_passed` 正確判斷測試結果
+- `generate_diff` 可以產生 Git-style diff
+- `metadata.json` 可以被讀取
+- evaluator 可以掃描 `bug_cases`
+- mock planner 可以根據不同 case 回傳不同修正
+
+執行方式：
+
+```bash
+python -m pytest
+```
+
+### Version 2 專案價值
+
+Version 2 讓這個專案更像一個小型 benchmark，而不是只有單一 demo。
+
+它可以展示：
+
+- 多案例自動化修復
+- 批次評估能力
+- case-level metadata 設計
+- 安全寫檔限制
+- diff-based 可觀察修復
+- trace log 與 Markdown report
+- 沒有 API key 也能完整執行的 mock mode
+
+這些內容很適合用在履歷或面試中，因為它能清楚說明：你做的不只是呼叫 LLM，而是設計了一套可測試、可追蹤、可評估的 AI coding agent harness。

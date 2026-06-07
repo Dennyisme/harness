@@ -1,0 +1,7 @@
+{
+  "case_id": "case_005_shopping_cart",
+  "title": "Shopping cart total bug",
+  "description": "The shopping cart total returns item count instead of summing item prices.",
+  "target_files": ["src/shopping_cart.py"],
+  "test_command": "python -m pytest tests"
+}

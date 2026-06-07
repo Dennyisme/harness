@@ -1,0 +1,7 @@
+{
+  "case_id": "case_003_csv_parser",
+  "title": "CSV price parser bug",
+  "description": "The parse_price function uses int() and cannot parse decimal prices.",
+  "target_files": ["src/csv_parser.py"],
+  "test_command": "python -m pytest tests"
+}

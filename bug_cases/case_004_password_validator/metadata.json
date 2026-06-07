@@ -1,0 +1,7 @@
+{
+  "case_id": "case_004_password_validator",
+  "title": "Password length validator bug",
+  "description": "The password validator accepts passwords shorter than eight characters.",
+  "target_files": ["src/password_validator.py"],
+  "test_command": "python -m pytest tests"
+}

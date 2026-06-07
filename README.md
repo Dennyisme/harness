@@ -1,37 +1,122 @@
-﻿# AI Coding Agent Harness
+# AI Coding Agent Harness
 
-This project is a small, working prototype of an AI coding agent harness. It demonstrates how an agent can run tests, inspect failures, build context for an LLM, apply a proposed code fix, verify the result, and write a repair report.
+This project demonstrates a test-driven AI coding agent harness. Instead of simply asking an LLM to fix code, the system provides the surrounding engineering workflow: test execution, context construction, tool-based file editing, retry control, patch diff generation, verification, trace logging, and benchmark-style evaluation.
 
-The demo target is intentionally simple: `target_project/calculator.py` starts with a bug in `add`, while `target_project/test_calculator.py` expects addition to work.
+The project started as a single bug repair demo and now includes Version 2: a multi-case automated repair and evaluation system.
 
-## What AI Agent Harness Engineering Means
+## What Harness Engineering Means
 
-AI agent harness engineering is the system around the model. The LLM proposes a fix, but the harness controls the workflow: reading files, running tools, constructing context, applying changes, retrying, logging, and verifying success with tests.
+AI agent harness engineering is the system around the model. The LLM proposes a fix, but the harness controls the workflow:
 
-This makes the agent more reliable than a one-shot prompt because every proposed fix is checked by an automated test suite.
+- run tests
+- capture failures
+- read source files
+- build concise repair context
+- call a planner
+- apply code changes
+- verify with tests
+- retry when needed
+- log every step
+- generate human-readable reports
+
+This makes the project more reliable and explainable than a one-shot prompt.
+
+## Version 1 Features
+
+Version 1 keeps a simple single-file demo in `target_project/`.
+
+- runs pytest on `target_project`
+- reads `target_project/calculator.py`
+- builds LLM context from code and pytest output
+- uses mock mode when `OPENAI_API_KEY` is not set
+- writes the corrected code back
+- verifies with pytest
+- generates `reports/trace_log.jsonl`
+- generates `reports/fix_report.md`
+
+Run the demo:
+
+```bash
+python -m agent.main --demo
+```
+
+Running without arguments also defaults to demo mode.
+
+## Version 2 Features
+
+Version 2 adds multi-case repair and benchmark-style evaluation.
+
+- five independent bug cases under `bug_cases/`
+- each case has `src/`, `tests/`, and `metadata.json`
+- batch evaluator scans all cases
+- per-case repair loop
+- case-specific mock planner fixes
+- safety checks that only allow edits inside each case's `src/`
+- metadata test command validation
+- Markdown code fence cleanup from planner output
+- Git-style diff generation before writing fixes
+- one fix report per case
+- one total evaluation summary
+- one trace log per case
+
+Run all cases:
+
+```bash
+python -m agent.main --evaluate
+```
+
+Expected mock-mode result:
+
+```text
+Total cases: 5
+Passed cases: 5
+Failed cases: 0
+Pass rate: 100.00%
+```
 
 ## Project Architecture
 
 ```text
 agent/
-  main.py             agent loop and retry control
+  main.py             CLI entrypoint, demo mode, evaluation mode
   planner.py          mock/OpenAI planner interface
   context_builder.py  prompt context construction
   verifier.py         test pass/fail helper
-  logger.py           JSONL trace logging and Markdown reporting
+  logger.py           JSONL trace logging and v1 report generation
+  case_runner.py      single bug case repair loop
+  evaluator.py        batch evaluation across bug_cases
+  reporter.py         v2 case reports and evaluation summary
 
 tools/
   file_tools.py       UTF-8 file read/write helpers
   test_tools.py       pytest subprocess runner
   patch_tools.py      simple full-file patch helper
+  diff_tools.py       Git-style unified diff helper
 
 target_project/
-  calculator.py       intentionally buggy source file
-  test_calculator.py  pytest test for the bug
+  calculator.py       v1 demo source file
+  test_calculator.py  v1 demo pytest test
+
+bug_cases/
+  case_001_calculator/
+  case_002_string_utils/
+  case_003_csv_parser/
+  case_004_password_validator/
+  case_005_shopping_cart/
 
 tests/
-  test_harness.py     basic tests for harness utilities
+  test_harness.py     harness utility tests
 ```
+
+## Bug Cases
+
+| Case | Bug | Correct Fix |
+|---|---|---|
+| `case_001_calculator` | `add` subtracts | use `a + b` |
+| `case_002_string_utils` | `reverse_string` returns original string | use `s[::-1]` |
+| `case_003_csv_parser` | `parse_price` uses `int()` | use `float(value)` |
+| `case_004_password_validator` | password length rule is too short | use `len(password) >= 8` |
+| `case_005_shopping_cart` | total returns item count | sum item prices |
 
 ## Install Dependencies
 
@@ -39,49 +124,43 @@ tests/
 pip install -r requirements.txt
 ```
 
-## Run Tests
+## Run Harness Tests
 
 ```bash
-pytest
+python -m pytest
 ```
 
-The repository-level tests check the harness utilities. The target project test may fail before the repair demo runs because the sample bug is intentional.
+The tests check:
 
-## Run the Demo
+- file reading and writing
+- pytest runner return structure
+- pass/fail verification
+- diff generation
+- metadata readability
+- bug case discovery
+- mock planner case-specific fixes
 
-```bash
-python -m agent.main
-```
+## Reports
 
-Expected flow:
+Demo mode writes:
 
-1. The harness runs pytest on `target_project`.
-2. The initial test fails because `add` subtracts instead of adding.
-3. The harness builds LLM context from the code and pytest output.
-4. The planner returns corrected code. Without `OPENAI_API_KEY`, mock mode is used.
-5. The harness writes the fix to `target_project/calculator.py`.
-6. The harness runs pytest again and verifies that all target tests pass.
-7. The run writes `reports/trace_log.jsonl` and `reports/fix_report.md`.
+- `reports/trace_log.jsonl`
+- `reports/fix_report.md`
 
-## Example Output
+Evaluation mode writes:
 
-```text
-Repair completed: all tests passed.
-```
+- `reports/fix_reports/{case_id}_report.md`
+- `reports/evaluation_summary.md`
+- `reports/trace_logs/{case_id}.jsonl`
 
-The trace log contains one JSON object per step, including timestamps, action names, test return codes, pass/fail status, and summaries.
+Each case report includes:
 
-While the demo runs, the terminal also prints what the agent is doing:
-
-- reproducing the failing test
-- summarizing the pytest assertion failure
-- reading the target source file
-- building LLM context
-- showing the planner's proposed code change
-- applying the fix
-- re-running pytest to verify the result
-
-This makes the repair process easier to explain because you can see how the agent moves from failure detection to a verified fix.
+- case description
+- initial test result
+- modified files
+- code diff
+- final test result
+- conclusion
 
 ## OpenAI API Mode
 
@@ -101,23 +180,20 @@ $env:OPENAI_MODEL="gpt-4.1-mini"
 
 Never hardcode API keys in the repository.
 
-## Why This Is Useful
+## Resume Highlights
 
-This project demonstrates the core pieces of AI agent engineering in a form that is small enough to explain in an interview:
+This project is useful on a resume because it demonstrates practical AI agent engineering beyond prompt writing:
 
-- Agent loop design
-- Tool calling architecture
-- Context construction
-- Test-based verification
-- Retry control
-- Execution trace logging
-- Markdown report generation
+- built a test-driven automated code repair harness
+- designed a tool-based agent loop for reading files, running tests, applying fixes, and verifying results
+- implemented multi-case benchmark evaluation
+- added trace logs, Markdown reports, and code diffs for observability
+- preserved mock mode so the system runs without external API access
 
 ## Future Improvements
 
-- Apply structured patches instead of replacing a full file.
-- Support multiple target files.
-- Add richer failure summarization.
-- Capture diffs in the final report.
-- Add a safer planner output parser.
-- Support more test commands beyond pytest.
+- apply structured patches instead of full-file replacement
+- support multi-file repairs per case
+- add richer failure summarization
+- capture planner prompts in reports
+- support more test commands beyond pytest with a safe allowlist

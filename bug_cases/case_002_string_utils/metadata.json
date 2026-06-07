@@ -1,0 +1,7 @@
+{
+  "case_id": "case_002_string_utils",
+  "title": "String reverse bug",
+  "description": "The reverse_string function returns the original string instead of the reversed string.",
+  "target_files": ["src/string_utils.py"],
+  "test_command": "python -m pytest tests"
+}

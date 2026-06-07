@@ -1,6 +1,7 @@
 ﻿from pathlib import Path
 
 from agent.context_builder import build_context
+from agent.evaluator import run_all_cases
 from agent.logger import generate_report, log_step
 from agent.planner import ask_llm
 from agent.verifier import is_test_passed
@@ -181,6 +182,24 @@ def run_agent() -> bool:
 
 
 def main() -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="AI Coding Agent Harness")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--demo", action="store_true", help="Run the original single-file demo.")
+    mode.add_argument("--evaluate", action="store_true", help="Run all bug_cases and generate evaluation reports.")
+    args = parser.parse_args()
+
+    if args.evaluate:
+        summary = run_all_cases()
+        print("\n=== Evaluation Summary ===")
+        print(f"Total cases: {summary['total_cases']}")
+        print(f"Passed cases: {summary['passed_cases']}")
+        print(f"Failed cases: {summary['failed_cases']}")
+        print(f"Pass rate: {summary['pass_rate']:.2f}%")
+        print("Summary report: reports/evaluation_summary.md")
+        return
+
     success = run_agent()
     if success:
         print("Repair completed: all tests passed.")
